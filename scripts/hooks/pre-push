@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Iris pre-push: enforce AGENTS.md §7 "docs ship with every commit/push".
+# Iris pre-push: enforce AGENTS.md §9 "docs ship with every commit/push".
 # One script serves all three repos (.git, .git-private, .git-design) — it
 # tells which by the git dir name. Presence check only: it can't judge whether
 # the *right* docs changed, just that some did. Bypass: `git push --no-verify`
@@ -62,7 +62,7 @@ while read -r _ local_sha _ remote_sha; do
 done
 
 if [ "$fail" = 1 ]; then
-  echo "Docs must ship with the commit — see AGENTS.md §7. Bypass (emergencies only): git push --no-verify"
+  echo "Docs must ship with the commit — see AGENTS.md §9. Bypass (emergencies only): git push --no-verify"
   exit 1
 fi
 exit 0
