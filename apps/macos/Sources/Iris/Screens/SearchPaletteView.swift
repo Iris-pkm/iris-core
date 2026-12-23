@@ -24,9 +24,13 @@ struct SearchPaletteView: View {
     var body: some View {
         ZStack(alignment: .top) {
             c.bgCanvas.opacity(0.80).ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture(perform: dismiss)
 
             VStack {
                 palette
+                    .contentShape(Rectangle())
+                    .onTapGesture { }
                     .padding(.top, 56)
                 Spacer()
             }
