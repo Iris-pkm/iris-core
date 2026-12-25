@@ -43,6 +43,11 @@ let package = Package(
             path: "Sources/Iris"
         ),
         .testTarget(
+            name: "IrisWindowTests",
+            dependencies: ["Iris"],
+            path: "Tests/IrisWindowTests"
+        ),
+        .testTarget(
             name: "IrisMarkdownTests",
             dependencies: ["IrisMarkdown"],
             path: "Tests/IrisMarkdownTests"

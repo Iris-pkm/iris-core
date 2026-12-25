@@ -5,6 +5,7 @@
 
 use crate::cache::{Cache, CachedNode};
 use crate::error::IrisResult;
+use std::path::Path;
 
 #[derive(Debug, Clone, Default)]
 pub struct SearchFilters<'a> {
@@ -13,12 +14,12 @@ pub struct SearchFilters<'a> {
     pub tag: Option<&'a str>,
 }
 
-/// Search by `query` (matched against path and body, case-insensitive substring),
+/// Search by `query` (matched against title, path and body, case-insensitive substring),
 /// narrowed by `filters`. An empty `query` returns everything matching the filters.
 /// Excludes soft-deleted and template nodes (DECISION_LOG.md ADR-026 Tier 1:
 /// templates are excluded from normal views/search).
 pub fn search(cache: &Cache, query: &str, filters: &SearchFilters) -> IrisResult<Vec<CachedNode>> {
-    cache.query_nodes(
+    let mut results = cache.query_nodes(
         "SELECT * FROM nodes WHERE deleted_at IS NULL AND is_template = 0
            AND (?1 = '' OR path LIKE '%' || ?1 || '%' COLLATE NOCASE
                          OR title LIKE '%' || ?1 || '%' COLLATE NOCASE
@@ -28,7 +29,33 @@ pub fn search(cache: &Cache, query: &str, filters: &SearchFilters) -> IrisResult
            AND (?4 IS NULL OR (',' || tags || ',') LIKE '%,' || ?4 || ',%')
          ORDER BY id",
         rusqlite::params![query, filters.node_type, filters.domain, filters.tag],
-    )
+    )?;
+    if !query.is_empty() {
+        let query = query.to_ascii_lowercase();
+        // Stable sorting retains the SQL id order for equal scores and all node types.
+        results.sort_by_key(|node| match_rank(node, &query));
+    }
+    Ok(results)
+}
+
+fn match_rank(node: &CachedNode, query: &str) -> u8 {
+    let title = node.title.to_ascii_lowercase();
+    let filename = Path::new(&node.path)
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_ascii_lowercase();
+    if title == query || filename == query {
+        0
+    } else if title.starts_with(query) || filename.starts_with(query) {
+        1
+    } else if title.contains(query) || filename.contains(query) {
+        2
+    } else if node.path.to_ascii_lowercase().contains(query) {
+        3
+    } else {
+        4
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -147,6 +174,59 @@ A template note.
         let cache = setup(dir.path());
         let results = search(&cache, "", &SearchFilters::default()).unwrap();
         assert_eq!(results.len(), 2);
+    }
+
+    #[test]
+    fn ranks_match_strength_before_id_or_node_type() {
+        let dir = TempDir::new("ranking");
+        let vault = Vault::create(dir.path()).unwrap();
+        for (index, path, title, body, kind) in [
+            (0, "notes/body.md", "Other", "README in body", "project"),
+            (1, "readme/path.md", "Other", "", "note"),
+            (2, "notes/substring.md", "My README guide", "", "note"),
+            (3, "notes/prefix.md", "README guide", "", "note"),
+            (4, "notes/exact.md", "README", "", "task"),
+            (5, "notes/README.md", "Different heading", "", "note"),
+        ] {
+            let source = note(&format!("rank-{index}"), "test", "", body).replacen(
+                "type: note",
+                &format!("type: {kind}\ntitle: {title}"),
+                1,
+            );
+            vault.write_node(path, &source).unwrap();
+        }
+        let mut cache = Cache::open_in_memory().unwrap();
+        cache.rebuild(&vault).unwrap();
+        let paths = |query| {
+            search(&cache, query, &SearchFilters::default())
+                .unwrap()
+                .into_iter()
+                .map(|node| node.path)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            paths("rEaDmE"),
+            [
+                "notes/exact.md",
+                "notes/README.md",
+                "notes/prefix.md",
+                "notes/substring.md",
+                "readme/path.md",
+                "notes/body.md"
+            ]
+        );
+        assert_eq!(paths("")[0], "notes/body.md");
+        let filtered = search(
+            &cache,
+            "readme",
+            &SearchFilters {
+                node_type: Some("task"),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].path, "notes/exact.md");
     }
 
     #[test]

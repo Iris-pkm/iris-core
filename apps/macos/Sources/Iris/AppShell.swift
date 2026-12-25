@@ -260,6 +260,7 @@ private struct Sidebar: View {
     @State private var projects: [CachedNode] = []
     @State private var areas: [CachedNode] = []
     @State private var resources: [CachedNode] = []
+    @State private var showHelp = false
     @State private var lensCounts: [TaskLens: Int] = [:]
     @State private var trashCount = 0
     /// Integrity problems (T17). Walks every file, so it's computed off the
@@ -279,6 +280,15 @@ private struct Sidebar: View {
     // window size.
     var body: some View {
         VStack(spacing: 0) {
+            HStack {
+                Button("Capture…") { QuickCapturePanel.shared.toggle() }
+                    .help("Capture a task (⌘⇧C)")
+                Spacer()
+                Button("Help") { showHelp = true }
+                    .help("Find Iris screens and shortcuts")
+            }
+            .font(Typography.bodySans())
+            .padding(Space.md)
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.lg) {
                     HStack(spacing: Space.sm) {
@@ -318,6 +328,7 @@ private struct Sidebar: View {
         }
         .frame(width: 236)
         .background(c.bgSurface)
+        .sheet(isPresented: $showHelp) { GettingStartedView() }
         .task { reload() }
         .task { await refreshAttention() }
         .refreshOnVaultChange { attentionTask?.cancel(); attentionTask = Task { await refreshAttention() } }

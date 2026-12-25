@@ -22,6 +22,7 @@ struct NodeEditorView: View {
     /// it through `AppShell`, a secondary window opens a new window; nil
     /// disables wikilink navigation.
     var onOpenNode: ((CachedNode) -> Void)?
+    var allowsNewWindow = true
 
     /// "preview" (rendered Markdown, the default) or "edit" (plain-text
     /// editor). Remembered across notes and launches.
@@ -57,6 +58,9 @@ struct NodeEditorView: View {
             VStack(alignment: .leading, spacing: 0) {
                 if let parsed {
                     metaRow(for: parsed.node)
+                    Text("NODE EDITOR")
+                        .font(Typography.caption())
+                        .foregroundStyle(c.textSecondary)
                     HStack(alignment: .firstTextBaseline) {
                         Text(titleFor(parsed.node))
                             .font(Typography.h1())
@@ -68,8 +72,10 @@ struct NodeEditorView: View {
                         }
                         .pickerStyle(.segmented).labelsHidden().frame(width: 140)
                         .accessibilityLabel("Note mode")
-                        Button("Open in New Window") { openWindow(value: relPath) }
-                            .buttonStyle(.bordered)
+                        if allowsNewWindow {
+                            Button("Open in New Window") { openNodeWindow(relPath, using: openWindow) }
+                                .buttonStyle(.bordered)
+                        }
                         Button("Export…") { showExport = true }
                             .buttonStyle(.bordered)
                     }

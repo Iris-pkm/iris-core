@@ -34,7 +34,7 @@ struct RightRail: View {
     private var tabRow: some View {
         HStack(spacing: Space.xs) {
             tabButton("Connections", tab: .connections)
-            tabButton("Dev Mode", tab: .dev)
+            tabButton("Dev Mode · YAML", tab: .dev)
         }
         .padding(.bottom, Space.xs)
         .overlay(alignment: .bottom) {
@@ -57,5 +57,6 @@ struct RightRail: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .help(target == .dev ? "Inspect this note's raw frontmatter" : "View linked notes and computed values")
     }
 }

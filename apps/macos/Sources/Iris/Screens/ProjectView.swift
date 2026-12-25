@@ -30,10 +30,20 @@ struct ProjectView: View {
     /// The header's "Tasks" link pushes here — same local-nav pattern
     /// (`design/canvas/Tasks.dc.html`'s breadcrumb: "<Project> / Tasks").
     @State private var showTasks = false
+    @State private var showEditor = false
 
     var body: some View {
         Group {
-            if showDistillationQueue, let parsed {
+            if showEditor {
+                VStack(alignment: .leading, spacing: 0) {
+                    Button("Back to project") { showEditor = false }
+                        .padding(Space.md)
+                    HStack(spacing: 0) {
+                        NodeEditorView(engine: engine, relPath: relPath, onOpenNode: onOpenNode, allowsNewWindow: false)
+                        RightRail(engine: engine, relPath: relPath)
+                    }
+                }
+            } else if showDistillationQueue, let parsed {
                 DistillationQueueView(
                     engine: engine,
                     projectId: parsed.node.id,
@@ -92,10 +102,12 @@ struct ProjectView: View {
                     .clipShape(Capsule())
                     .foregroundStyle(c.textSecondary)
                 Spacer()
+                Button("Edit project note") { showEditor = true }
+                    .help("Open the Node Editor, Connections and Dev Mode for this project")
                 Button {
                     showTasks = true
                 } label: {
-                    Text("Tasks \u{2192}").font(Typography.bodySmall()).foregroundStyle(c.accentDefault)
+                    Text("Project Tasks \u{2192}").font(Typography.bodySmall()).foregroundStyle(c.accentDefault)
                         .padding(.vertical, Space.xxs)
                         .contentShape(Rectangle())
                 }

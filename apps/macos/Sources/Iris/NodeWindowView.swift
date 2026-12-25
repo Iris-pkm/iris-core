@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import IrisCore
 
@@ -23,7 +24,7 @@ struct NodeWindowView: View {
         Group {
             if let engine = session.engine, let relPath {
                 HStack(spacing: 0) {
-                    NodeEditorView(engine: engine, relPath: relPath, onOpenNode: { openWindow(value: $0.path) })
+                    NodeEditorView(engine: engine, relPath: relPath, onOpenNode: { openNodeWindow($0.path, using: openWindow) })
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     Divider().background(c.borderDefault)
                     RightRail(engine: engine, relPath: relPath)
@@ -39,7 +40,63 @@ struct NodeWindowView: View {
             }
         }
         .background(c.bgCanvas)
+        .background(NodeWindowFullscreen(path: relPath))
         .environmentObject(session)
         .frame(minWidth: 480, idealWidth: 720, minHeight: 400, idealHeight: 600)
+    }
+}
+
+/// Capture the source before SwiftUI makes the target the key window.
+@MainActor
+func openNodeWindow(_ path: String, using openWindow: OpenWindowAction) {
+    NodeWindowRequests.shared.request(path, sourceIsFullScreen: NSApp.keyWindow?.styleMask.contains(.fullScreen) == true)
+    openWindow(value: path)
+}
+
+@MainActor
+final class NodeWindowRequests: ObservableObject {
+    static let shared = NodeWindowRequests()
+    @Published private var pending: Set<String> = []
+
+    func request(_ path: String, sourceIsFullScreen: Bool) {
+        if sourceIsFullScreen { pending.insert(path) }
+        else { pending.remove(path) }
+    }
+
+    func consume(_ path: String) -> Bool {
+        guard pending.contains(path) else { return false }
+        pending.remove(path)
+        return true
+    }
+}
+
+private struct NodeWindowFullscreen: NSViewRepresentable {
+    let path: String?
+    @ObservedObject private var requests = NodeWindowRequests.shared
+
+    func makeNSView(context: Context) -> WindowView { WindowView() }
+
+    func updateNSView(_ view: WindowView, context: Context) {
+        view.path = path
+        view.applyRequest()
+    }
+
+    final class WindowView: NSView {
+        var path: String?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            applyRequest()
+        }
+
+        func applyRequest() {
+            guard let window, let path else { return }
+            // Defer published-state updates and AppKit's transition until layout finishes.
+            DispatchQueue.main.async { [weak window] in
+                guard let window, NodeWindowRequests.shared.consume(path),
+                      !window.styleMask.contains(.fullScreen) else { return }
+                window.toggleFullScreen(nil)
+            }
+        }
     }
 }
